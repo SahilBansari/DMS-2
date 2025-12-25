@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DMS Pro - Index Master</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            min-height: 100vh;
+        }
+        
+        .table-container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .table-row {
+            transition: all 0.2s ease;
+        }
+        
+        .table-row:hover {
+            background: #f8fafc;
+            transform: translateX(4px);
+        }
+        
+        .bulk-action-btn {
+            transition: all 0.3s ease;
+        }
+        
+        .bulk-action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+        
+        .selection-checkbox {
+            transition: all 0.2s ease;
+        }
+        
+        .selection-checkbox:checked {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body>
+    <script src="src/services/auth.js"></script>
+    <script>
+        // Check authentication and permissions
+        if (!window.authService.isAuthenticated()) {
+            window.location.href = 'login.html';
+        }
+        if (!window.authService.hasPermission('view_documents')) {
+            alert('You do not have permission to view the index master');
+            window.location.href = 'dashboard.html';
+        }
+    </script>
+
+    <script src="src/services/storage.js"></script>
+    <script src="src/components/navigation.js"></script>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900 mb-2" data-translate="Index Master">Index Master</h1>
+            <p class="text-gray-600" data-translate="Manage all document indexes and metadata">Manage all document indexes and metadata</p>
+        </div>
+
+        <div id="bulk-actions" class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6 hidden">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <span id="selected-count" class="text-sm font-medium text-gray-700">0 selected</span>
+                    <div class="flex space-x-2">
+                        <button id="bulk-edit" class="bulk-action-btn bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium" data-translate="Edit Selected">
+                            Edit Selected
+                        </button>
+                        <button id="bulk-delete" class="bulk-action-btn bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium" data-translate="Delete Selected">
+                            Delete Selected
+                        </button>
+                        <button id="bulk-export" class="bulk-action-btn bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium" data-translate="Export Selected">
+                            Export Selected
+                        </button>
+                    </div>
+                </div>
+                <button id="clear-selection" class="text-gray-600 hover:text-gray-800 text-sm" data-translate="Clear Selection">
+                    Clear Selection
+                </button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+            <div class="flex flex-col space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+                    <div class="relative w-full md:w-96">
+                        <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <input 
+                            type="text" 
+                            id="table-search" 
+                            placeholder="Search indexes..." 
+                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                        >
+                    </div>
+                    
+                    <div class="flex items-center space-x-4">
+                        <button id="refresh-table" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium" data-translate="Refresh">
+                            Refresh
+                        </button>
+                        <button id="add-new" onclick="window.location.href='create-index.html'" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium" data-translate="Add New">
+                            Add New
+                        </button>
+                        <button id="export-all" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium" data-translate="Export All">
+                            Export All
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t border-gray-100">
+                    <select id="dept-filter" class="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="all">All Departments</option>
+                        <option value="Legal">Legal</option>
+                        <option value="Finance">Finance</option>
+                        <option value="HR">HR</option>
+                        <option value="Admin">Admin</option>
+                        <option value="IT">IT</option>
+                        <option value="Records">Records</option>
+                    </select>
+
+                    <select id="cat-filter" class="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="all">All Categories</option>
+                        <option value="Correspondence">Correspondence</option>
+                        <option value="Noting">Noting</option>
+                    </select>
+
+                    <select id="status-filter" class="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="all">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="scanned">Scanned</option>
+                        <option value="processing">Processing</option>
+                        <option value="processed">Processed</option>
+                        <option value="error">Error</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left">
+                                <input type="checkbox" id="select-all" class="selection-checkbox rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" data-sort="fileName" data-translate="File Name">
+                                File Name
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" data-sort="department" data-translate="Department">
+                                Department
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" data-sort="fileCategory" data-translate="Category">
+                                Category
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" data-sort="ownerName" data-translate="Owner">
+                                Owner
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" data-sort="uploadDate" data-translate="Date">
+                                Date
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-translate="Status">
+                                Status
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider" data-translate="Actions">
+                                Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="bg-white divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+
+            <div id="empty-state" class="text-center py-12 hidden">
+                <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+                <h4 class="text-lg font-medium text-gray-900 mb-2">No documents found</h4>
+                <p class="text-gray-600">Adjust filters or create new document indexes</p>
+            </div>
+
+            <div id="pagination" class="bg-white px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+                <div class="text-sm text-gray-700">
+                    Showing <span id="showing-start">1</span> to <span id="showing-end">10</span> of <span id="total-count">0</span> results
+                </div>
+                <div class="flex items-center space-x-2">
+                    <button id="prev-page" class="px-3 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                        Previous
+                    </button>
+                    <span id="page-info" class="text-sm text-gray-600">Page 1 of 1</span>
+                    <button id="next-page" class="px-3 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                        Next
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class IndexMasterManager {
+            constructor() {
+                this.documents = [];
+                this.filteredDocuments = [];
+                this.selectedItems = new Set();
+                this.currentPage = 1;
+                this.itemsPerPage = 20;
+                this.sortField = 'uploadDate';
+                this.sortDirection = 'desc';
+                this.init();
+            }
+
+            init() {
+                this.documents = window.storageService.documents;
+                this.translateUI(); // Apply translations
+                this.applyFilters(); // Initial load
+                this.bindEvents();
+                this.animateElements();
+            }
+
+            translateUI() {
+                const elements = document.querySelectorAll('[data-translate]');
+                elements.forEach(el => {
+                    const key = el.getAttribute('data-translate');
+                    el.textContent = window.authService.translate(key);
+                });
+                
+                // Translate placeholders
+                const searchInput = document.getElementById('table-search');
+                if (searchInput) {
+                    searchInput.placeholder = window.authService.translate('Search indexes...');
+                }
+            }
+
+            bindEvents() {
+                // Search
+                document.getElementById('table-search').addEventListener('input', () => this.applyFilters());
+
+                // Filters
+                document.getElementById('status-filter').addEventListener('change', () => this.applyFilters());
+                document.getElementById('dept-filter').addEventListener('change', () => this.applyFilters());
+                document.getElementById('cat-filter').addEventListener('change', () => this.applyFilters());
+
+                // Select all
+                document.getElementById('select-all').addEventListener('change', (e) => this.toggleSelectAll(e.target.checked));
+
+                // Actions
+                document.getElementById('refresh-table').addEventListener('click', () => {
+                    this.documents = window.storageService.documents; // Reload from storage
+                    this.applyFilters();
+                });
+
+                document.getElementById('bulk-delete').addEventListener('click', () => this.bulkDelete());
+
+                // Sorting
+                document.querySelectorAll('[data-sort]').forEach(header => {
+                    header.addEventListener('click', (e) => this.sortTable(e.currentTarget.dataset.sort));
+                });
+
+                // Pagination
+                document.getElementById('prev-page').addEventListener('click', () => {
+                    if (this.currentPage > 1) { this.currentPage--; this.renderTable(); }
+                });
+                document.getElementById('next-page').addEventListener('click', () => {
+                    const totalPages = Math.ceil(this.filteredDocuments.length / this.itemsPerPage);
+                    if (this.currentPage < totalPages) { this.currentPage++; this.renderTable(); }
+                });
+            }
+
+            applyFilters() {
+                const searchTerm = document.getElementById('table-search').value.toLowerCase();
+                const statusFilter = document.getElementById('status-filter').value;
+                const deptFilter = document.getElementById('dept-filter').value;
+                const catFilter = document.getElementById('cat-filter').value;
+
+                this.filteredDocuments = this.documents.filter(doc => {
+                    // Search Text
+                    const searchableText = [
+                        doc.fileName, doc.fileNumber, doc.ownerName, 
+                        doc.department, doc.subDepartment, doc.fileCategory
+                    ].join(' ').toLowerCase();
+                    if (searchTerm && !searchableText.includes(searchTerm)) return false;
+
+                    // Status
+                    if (statusFilter !== 'all' && doc.status !== statusFilter) return false;
+
+                    // Department
+                    if (deptFilter !== 'all' && doc.department !== deptFilter) return false;
+
+                    // Category
+                    if (catFilter !== 'all' && doc.fileCategory !== catFilter) return false;
+
+                    return true;
+                });
+
+                this.currentPage = 1;
+                this.sortTable(this.sortField, false); // Sort without toggling direction
+                this.renderTable();
+            }
+
+            sortTable(field, toggle = true) {
+                if (toggle && this.sortField === field) {
+                    this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
+                } else if (toggle) {
+                    this.sortField = field;
+                    this.sortDirection = 'asc';
+                }
+
+                this.filteredDocuments.sort((a, b) => {
+                    let aVal = a[field] || '';
+                    let bVal = b[field] || '';
+                    
+                    if (field === 'uploadDate') {
+                        aVal = new Date(aVal).getTime();
+                        bVal = new Date(bVal).getTime();
+                    } else {
+                        aVal = aVal.toString().toLowerCase();
+                        bVal = bVal.toString().toLowerCase();
+                    }
+
+                    if (aVal < bVal) return this.sortDirection === 'asc' ? -1 : 1;
+                    if (aVal > bVal) return this.sortDirection === 'asc' ? 1 : -1;
+                    return 0;
+                });
+
+                if (toggle) this.renderTable();
+            }
+
+            renderTable() {
+                const tbody = document.getElementById('table-body');
+                const start = (this.currentPage - 1) * this.itemsPerPage;
+                const end = start + this.itemsPerPage;
+                const pageData = this.filteredDocuments.slice(start, end);
+
+                this.updatePagination();
+
+                if (pageData.length === 0) {
+                    tbody.innerHTML = '';
+                    document.getElementById('empty-state').classList.remove('hidden');
+                    return;
+                }
+                document.getElementById('empty-state').classList.add('hidden');
+
+                tbody.innerHTML = pageData.map(doc => this.createTableRow(doc)).join('');
+                this.bindRowEvents();
+            }
+
+            createTableRow(doc) {
+                const statusColors = {
+                    'pending': 'bg-yellow-100 text-yellow-800',
+                    'scanned': 'bg-blue-100 text-blue-800',
+                    'processed': 'bg-green-100 text-green-800',
+                    'error': 'bg-red-100 text-red-800'
+                };
+
+                return `
+                    <tr class="table-row border-b hover:bg-gray-50">
+                        <td class="px-6 py-4">
+                            <input type="checkbox" class="selection-checkbox" data-id="${doc.id}" 
+                                ${this.selectedItems.has(doc.id) ? 'checked' : ''}>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="font-medium text-gray-900">${doc.fileName}</div>
+                            <div class="text-xs text-gray-500">${doc.fileNumber || doc.id}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-800">
+                                ${doc.department || 'N/A'}
+                            </span>
+                            ${doc.subDepartment ? `<div class="text-xs text-gray-500 mt-1">${doc.subDepartment}</div>` : ''}
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="text-sm text-gray-700">${doc.fileCategory || 'N/A'}</span>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-600">${doc.ownerName || 'N/A'}</td>
+                        <td class="px-6 py-4 text-sm text-gray-600">${new Date(doc.uploadDate || Date.now()).toLocaleDateString()}</td>
+                        <td class="px-6 py-4">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium ${statusColors[doc.status] || 'bg-gray-100'}">
+                                ${doc.status.toUpperCase()}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="flex items-center space-x-2">
+                                <button class="text-blue-600 hover:text-blue-800 p-1" title="View">👁️</button>
+                                <button class="text-green-600 hover:text-green-800 p-1" title="Edit">✏️</button>
+                                <button class="text-red-600 hover:text-red-800 p-1 delete-btn" data-id="${doc.id}" title="Delete">🗑️</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }
+
+            bindRowEvents() {
+                // Checkbox logic
+                document.querySelectorAll('.selection-checkbox').forEach(cb => {
+                    cb.addEventListener('change', (e) => {
+                        if (e.target.checked) this.selectedItems.add(e.target.dataset.id);
+                        else this.selectedItems.delete(e.target.dataset.id);
+                        this.updateBulkActions();
+                    });
+                });
+
+                // Delete single
+                document.querySelectorAll('.delete-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const id = e.target.dataset.id;
+                        if(confirm('Delete this document?')) {
+                            window.storageService.deleteDocument(id);
+                            this.documents = window.storageService.documents; // reload
+                            this.applyFilters();
+                        }
+                    });
+                });
+            }
+
+            toggleSelectAll(checked) {
+                const visibleIds = this.filteredDocuments.map(d => d.id);
+                if (checked) visibleIds.forEach(id => this.selectedItems.add(id));
+                else visibleIds.forEach(id => this.selectedItems.delete(id));
+                
+                this.renderTable();
+                this.updateBulkActions();
+            }
+
+            updateBulkActions() {
+                const bar = document.getElementById('bulk-actions');
+                const count = document.getElementById('selected-count');
+                
+                if (this.selectedItems.size > 0) {
+                    bar.classList.remove('hidden');
+                    count.textContent = `${this.selectedItems.size} selected`;
+                } else {
+                    bar.classList.add('hidden');
+                }
+            }
+
+            bulkDelete() {
+                if (confirm(`Delete ${this.selectedItems.size} items?`)) {
+                    this.selectedItems.forEach(id => window.storageService.deleteDocument(id));
+                    this.selectedItems.clear();
+                    this.documents = window.storageService.documents;
+                    this.applyFilters();
+                    this.updateBulkActions();
+                }
+            }
+
+            updatePagination() {
+                const total = this.filteredDocuments.length;
+                const totalPages = Math.ceil(total / this.itemsPerPage) || 1;
+                
+                document.getElementById('showing-start').textContent = total === 0 ? 0 : (this.currentPage - 1) * this.itemsPerPage + 1;
+                document.getElementById('showing-end').textContent = Math.min(this.currentPage * this.itemsPerPage, total);
+                document.getElementById('total-count').textContent = total;
+                document.getElementById('page-info').textContent = `Page ${this.currentPage} of ${totalPages}`;
+                
+                document.getElementById('prev-page').disabled = this.currentPage === 1;
+                document.getElementById('next-page').disabled = this.currentPage === totalPages;
+            }
+
+            animateElements() {
+                anime({
+                    targets: '.table-container',
+                    translateY: [20, 0],
+                    opacity: [0, 1],
+                    duration: 600,
+                    easing: 'easeOutQuart'
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            new IndexMasterManager();
+        });
+    </script>
+</body>
+</html>

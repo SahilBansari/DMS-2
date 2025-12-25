@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DMS Pro - OCR Status</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); min-height: 100vh; }
+        .ocr-container { background: white; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .processing-item { transition: all 0.3s ease; }
+        .processing-item:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); }
+        .progress-bar { transition: width 0.5s ease; }
+        .pulse-animation { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .matrix-card { transition: transform 0.2s; }
+        .matrix-card:hover { transform: scale(1.02); }
+        .confidence-high { color: #10b981; }
+        .confidence-medium { color: #f59e0b; }
+        .confidence-low { color: #ef4444; }
+        
+        /* Modal Styles */
+        .modal-overlay { background-color: rgba(0, 0, 0, 0.5); backdrop-filter: blur(4px); }
+        .modal-content { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .drag-active { border-color: #3b82f6; background-color: #eff6ff; }
+    </style>
+</head>
+<body>
+    <script src="src/services/auth.js"></script>
+    <script>
+        if (!window.authService.isAuthenticated()) window.location.href = 'login.html';
+        if (!window.authService.hasPermission('view_documents')) { alert('Permission denied'); window.location.href = 'dashboard.html'; }
+    </script>
+    <script src="src/services/storage.js"></script>
+    <script src="src/components/navigation.js"></script>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 mb-2" data-translate="OCR Processing Status">OCR Processing Status</h1>
+                <p class="text-gray-600" data-translate="Monitor text extraction progress and confidence levels">Monitor text extraction progress and confidence levels</p>
+            </div>
+            <div class="mt-4 md:mt-0">
+                <button id="bulk-upload-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-lg font-medium shadow-lg flex items-center transition transform hover:scale-105">
+                    <span class="mr-2 text-xl">📤</span> 
+                    <span data-translate="Bulk Upload">Bulk Upload</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="mb-8">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4" data-translate="Department Wise Status">Department Wise Status</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="dept-matrix"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div class="ocr-container p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-blue-100 text-blue-600"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg></div>
+                    <div class="ml-4 flex-1"><p class="text-sm font-medium text-gray-600" data-translate="Processing">Processing</p><p class="text-2xl font-bold text-gray-900" id="processing-count">0</p></div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-blue-600"><div class="w-2 h-2 bg-blue-400 rounded-full mr-2 pulse-animation"></div><span data-translate="Active processing">Active processing</span></div>
+            </div>
+            <div class="ocr-container p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-green-100 text-green-600"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div>
+                    <div class="ml-4 flex-1"><p class="text-sm font-medium text-gray-600" data-translate="Completed">Completed</p><p class="text-2xl font-bold text-gray-900" id="completed-count">0</p></div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-green-600"><svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg><span data-translate="Ready for use">Ready for use</span></div>
+            </div>
+            <div class="ocr-container p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-yellow-100 text-yellow-600"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path></svg></div>
+                    <div class="ml-4 flex-1"><p class="text-sm font-medium text-gray-600" data-translate="Low Confidence">Low Confidence</p><p class="text-2xl font-bold text-gray-900" id="low-confidence-count">0</p></div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-yellow-600"><span data-translate="Needs review">Needs review</span></div>
+            </div>
+            <div class="ocr-container p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-red-100 text-red-600"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div>
+                    <div class="ml-4 flex-1"><p class="text-sm font-medium text-gray-600" data-translate="Errors">Errors</p><p class="text-2xl font-bold text-gray-900" id="error-count">0</p></div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-red-600"><span data-translate="Failed processing">Failed processing</span></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2">
+                <div class="ocr-container p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-lg font-semibold text-gray-900" data-translate="Processing Queue">Processing Queue</h3>
+                        <div class="flex space-x-2">
+                            <button id="refresh-ocr" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium" data-translate="Refresh">Refresh</button>
+                            <button id="retry-all-errors" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium" disabled data-translate="Retry Errors">Retry Errors</button>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 border-b border-gray-200">
+                        <nav class="-mb-px flex space-x-8">
+                            <button class="ocr-tab active py-2 px-1 border-b-2 border-blue-500 font-medium text-sm text-blue-600" data-status="all" data-translate="All Documents">All Documents</button>
+                            <button class="ocr-tab py-2 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700" data-status="processing" data-translate="Processing">Processing</button>
+                            <button class="ocr-tab py-2 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700" data-status="completed" data-translate="Completed">Completed</button>
+                            <button class="ocr-tab py-2 px-1 border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700" data-status="error" data-translate="Errors">Errors</button>
+                        </nav>
+                    </div>
+
+                    <div id="processing-items" class="space-y-4"></div>
+
+                    <div id="empty-ocr-state" class="text-center py-12 hidden">
+                        <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+                        <h4 class="text-lg font-medium text-gray-900 mb-2" data-translate="No documents in OCR queue">No documents in OCR queue</h4>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-1">
+                <div class="ocr-container p-6 mb-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4" data-translate="OCR Confidence">OCR Confidence</h3>
+                    <div id="confidence-chart" style="height: 250px;"></div>
+                </div>
+                <div class="ocr-container p-6">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4" data-translate="System Status">System Status</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center"><span class="text-gray-600" data-translate="OCR Engine">OCR Engine</span><span class="flex items-center text-green-600"><div class="w-2 h-2 bg-green-400 rounded-full mr-2 pulse-animation"></div> Online</span></div>
+                        <div class="flex justify-between items-center"><span class="text-gray-600" data-translate="Queue Health">Queue Health</span><span class="text-green-600">Healthy</span></div>
+                        <div class="flex justify-between items-center"><span class="text-gray-600" data-translate="Processing Speed">Processing Speed</span><span class="text-blue-600">2.3 pages/min</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="bulk-modal" class="fixed inset-0 modal-overlay hidden z-50 flex items-center justify-center p-4">
+        <div class="modal-content bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden transform scale-95 opacity-0">
+            <div class="p-6 border-b border-gray-100 flex justify-between items-center">
+                <h3 class="text-xl font-bold text-gray-800" data-translate="Bulk Upload">Bulk Upload</h3>
+                <button id="close-modal" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+            </div>
+            
+            <div class="p-6 space-y-6">
+                <div id="bulk-drop-zone" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition">
+                    <div class="text-4xl mb-2">📂</div>
+                    <p class="text-sm text-gray-600 font-medium">Click or Drag PDF files here</p>
+                    <p class="text-xs text-gray-400 mt-1" id="file-count-msg">No files selected</p>
+                    <input type="file" id="bulk-file-input" multiple accept=".pdf" class="hidden">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1" data-translate="Department">Department</label>
+                        <select id="bulk-dept" class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="General">Select Dept</option>
+                            <option value="Legal">Legal</option>
+                            <option value="Finance">Finance</option>
+                            <option value="HR">HR</option>
+                            <option value="IT">IT</option>
+                            <option value="Admin">Admin</option>
+                            <option value="Records">Records</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1" data-translate="Category">Category</label>
+                        <select id="bulk-cat" class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="Document">Select Category</option>
+                            <option value="Correspondence">Correspondence</option>
+                            <option value="Noting">Noting</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6 bg-gray-50 flex justify-end space-x-3">
+                <button id="cancel-bulk" class="px-4 py-2 text-gray-600 hover:bg-gray-200 rounded-lg text-sm font-medium">Cancel</button>
+                <button id="start-upload" class="px-6 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                    Start Upload
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class OCRStatusManager {
+            constructor() {
+                this.currentFilter = 'all';
+                this.processingItems = [];
+                this.selectedFiles = [];
+                this.chart = null; // Store chart instance
+                this.init();
+            }
+
+            init() {
+                this.translateUI();
+                this.bindEvents();
+                this.loadOCRItems();
+                this.updateStatistics();
+                this.initConfidenceChart();
+                this.startRealTimeUpdates();
+                this.renderDepartmentMatrix();
+                this.animateElements();
+            }
+
+            translateUI() {
+                document.querySelectorAll('[data-translate]').forEach(el => {
+                    const key = el.getAttribute('data-translate');
+                    if(window.authService?.translate) el.textContent = window.authService.translate(key);
+                });
+            }
+
+            bindEvents() {
+                document.querySelectorAll('.ocr-tab').forEach(tab => 
+                    tab.addEventListener('click', () => this.setActiveTab(tab.dataset.status)));
+                document.getElementById('refresh-ocr').addEventListener('click', () => this.refreshOCR());
+                document.getElementById('retry-all-errors').addEventListener('click', () => this.retryAllErrors());
+
+                const modal = document.getElementById('bulk-modal');
+                const modalContent = modal.querySelector('.modal-content');
+                const dropZone = document.getElementById('bulk-drop-zone');
+                const fileInput = document.getElementById('bulk-file-input');
+
+                document.getElementById('bulk-upload-btn').addEventListener('click', () => {
+                    modal.classList.remove('hidden');
+                    anime({ targets: modalContent, scale: [0.95, 1], opacity: [0, 1], duration: 300, easing: 'easeOutQuad' });
+                });
+
+                const closeModal = () => {
+                    anime({ 
+                        targets: modalContent, scale: [1, 0.95], opacity: [1, 0], duration: 200, easing: 'easeInQuad',
+                        complete: () => modal.classList.add('hidden')
+                    });
+                    this.selectedFiles = [];
+                    this.updateFileMsg();
+                };
+
+                document.getElementById('close-modal').onclick = closeModal;
+                document.getElementById('cancel-bulk').onclick = closeModal;
+
+                dropZone.addEventListener('click', () => fileInput.click());
+                fileInput.addEventListener('change', (e) => this.handleFiles(e.target.files));
+                
+                dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-active'); });
+                dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-active'));
+                dropZone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('drag-active');
+                    this.handleFiles(e.dataTransfer.files);
+                });
+
+                document.getElementById('start-upload').addEventListener('click', () => this.processBulkUpload(closeModal));
+            }
+
+            handleFiles(files) {
+                this.selectedFiles = Array.from(files).filter(f => f.type === 'application/pdf');
+                this.updateFileMsg();
+            }
+
+            updateFileMsg() {
+                const count = this.selectedFiles.length;
+                const msg = document.getElementById('file-count-msg');
+                const btn = document.getElementById('start-upload');
+                
+                if (count > 0) {
+                    msg.textContent = `${count} PDF file(s) selected`;
+                    msg.classList.replace('text-gray-400', 'text-blue-600');
+                    btn.disabled = false;
+                } else {
+                    msg.textContent = "No files selected";
+                    msg.classList.replace('text-blue-600', 'text-gray-400');
+                    btn.disabled = true;
+                }
+            }
+
+            processBulkUpload(callback) {
+                const dept = document.getElementById('bulk-dept').value;
+                const cat = document.getElementById('bulk-cat').value;
+                
+                if (this.selectedFiles.length === 0) return alert("Please select files first.");
+
+                this.selectedFiles.forEach((file, index) => {
+                    const newDoc = {
+                        id: 'DOC' + Date.now() + index,
+                        fileName: file.name,
+                        department: dept,
+                        fileCategory: cat,
+                        status: 'processing',
+                        uploadDate: new Date().toISOString(),
+                        ocrConfidence: 0,
+                        ocrError: null
+                    };
+                    window.storageService.addDocument(newDoc);
+                });
+
+                alert(`Successfully queued ${this.selectedFiles.length} files for ${dept} Department!`);
+                callback();
+                this.refreshOCR();
+            }
+
+            loadOCRItems() {
+                const documents = window.storageService.documents;
+                this.processingItems = documents.map(doc => ({
+                    id: doc.id,
+                    fileName: doc.fileName,
+                    department: doc.department || 'General',
+                    category: doc.fileCategory || 'Document',
+                    status: this.getOCRStatus(doc),
+                    progress: this.getOCRProgress(doc),
+                    confidence: doc.ocrConfidence || 0,
+                    startTime: doc.uploadDate,
+                    extractedText: this.generateSampleText(doc),
+                    error: doc.ocrError || null
+                }));
+                this.filterAndDisplayItems();
+            }
+
+            getOCRStatus(doc) {
+                if (doc.status === 'processing') return 'processing';
+                if (doc.status === 'processed') return 'completed';
+                if (doc.ocrError) return 'error';
+                return 'pending';
+            }
+
+            getOCRProgress(doc) {
+                if (doc.status === 'processed') return 100;
+                if (doc.status === 'processing') return Math.floor(Math.random() * 60) + 20;
+                return 0;
+            }
+
+            generateSampleText(doc) {
+                return `EXTRACTED CONTENT FOR: ${doc.fileName}\nDEPT: ${doc.department}\n\nSample OCR text...`;
+            }
+
+            filterAndDisplayItems() {
+                const container = document.getElementById('processing-items');
+                let filtered = this.currentFilter === 'all' ? this.processingItems : this.processingItems.filter(i => i.status === this.currentFilter);
+
+                if (filtered.length === 0) {
+                    container.innerHTML = '';
+                    document.getElementById('empty-ocr-state').classList.remove('hidden');
+                    return;
+                }
+                document.getElementById('empty-ocr-state').classList.add('hidden');
+                
+                container.innerHTML = filtered.map(item => this.createOCRItem(item)).join('');
+                
+                container.querySelectorAll('.preview-btn').forEach(btn => btn.addEventListener('click', (e) => this.previewOCRText(e.target.dataset.id)));
+                container.querySelectorAll('.retry-btn').forEach(btn => btn.addEventListener('click', (e) => this.retryOCR(e.target.dataset.id)));
+            }
+
+            createOCRItem(item) {
+                const colors = { 'pending': 'bg-gray-100 text-gray-800', 'processing': 'bg-purple-100 text-purple-800', 'completed': 'bg-green-100 text-green-800', 'error': 'bg-red-100 text-red-800' };
+                const confClass = item.confidence >= 90 ? 'confidence-high' : item.confidence >= 70 ? 'confidence-medium' : 'confidence-low';
+
+                return `
+                    <div class="processing-item bg-white p-6 rounded-lg border border-gray-200">
+                        <div class="flex items-start justify-between mb-4">
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-3 mb-2">
+                                    <h4 class="font-semibold text-gray-900">${item.fileName}</h4>
+                                    <span class="px-2 py-1 rounded text-xs font-medium ${colors[item.status]}">${item.status.toUpperCase()}</span>
+                                    <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded border">${item.department}</span>
+                                    <span class="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded border">${item.category}</span>
+                                </div>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm text-gray-600 mb-2">
+                                    <div><span class="font-medium">Progress:</span> ${item.progress}%</div>
+                                    <div><span class="font-medium">Confidence:</span> <span class="${confClass}">${item.confidence}%</span></div>
+                                    <div><span class="font-medium">Started:</span> ${new Date(item.startTime).toLocaleTimeString()}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2 ml-4">
+                                ${item.status === 'error' ? `<button class="retry-btn bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-sm" data-id="${item.id}">Retry</button>` : ''}
+                                <button class="preview-btn bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm" data-id="${item.id}">Preview</button>
+                            </div>
+                        </div>
+                        ${item.status === 'processing' ? `<div class="w-full bg-gray-200 rounded-full h-2 mb-2"><div class="progress-bar bg-purple-600 h-2 rounded-full" style="width: ${item.progress}%"></div></div>` : ''}
+                    </div>`;
+            }
+
+            renderDepartmentMatrix() {
+                const matrix = document.getElementById('dept-matrix');
+                const deptStats = {};
+                this.processingItems.forEach(item => {
+                    const d = item.department;
+                    if(!deptStats[d]) deptStats[d] = { total: 0, completed: 0, processing: 0 };
+                    deptStats[d].total++;
+                    if(item.status === 'completed') deptStats[d].completed++;
+                    if(item.status === 'processing') deptStats[d].processing++;
+                });
+
+                const colors = ['border-blue-500', 'border-green-500', 'border-purple-500', 'border-orange-500'];
+                matrix.innerHTML = Object.keys(deptStats).map((d, i) => {
+                    const s = deptStats[d];
+                    return `<div class="matrix-card bg-white p-4 rounded-lg shadow border-l-4 ${colors[i%4]}">
+                        <h4 class="text-gray-500 font-medium text-sm uppercase">${d} Dept</h4>
+                        <div class="text-2xl font-bold mt-1">${s.total} Files</div>
+                        <div class="flex justify-between mt-2 text-xs font-medium">
+                            <span class="text-green-600">${s.completed} Done</span>
+                            <span class="text-purple-600">${s.processing} In Progress</span>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+
+            updateStatistics() {
+                const stats = {
+                    processing: this.processingItems.filter(i => i.status === 'processing').length,
+                    completed: this.processingItems.filter(i => i.status === 'completed').length,
+                    lowConf: this.processingItems.filter(i => i.confidence < 70 && i.confidence > 0).length,
+                    errors: this.processingItems.filter(i => i.status === 'error').length
+                };
+                document.getElementById('processing-count').textContent = stats.processing;
+                document.getElementById('completed-count').textContent = stats.completed;
+                document.getElementById('low-confidence-count').textContent = stats.lowConf;
+                document.getElementById('error-count').textContent = stats.errors;
+                document.getElementById('retry-all-errors').disabled = stats.errors === 0;
+            }
+
+            setActiveTab(status) {
+                this.currentFilter = status;
+                document.querySelectorAll('.ocr-tab').forEach(t => { t.classList.remove('border-blue-500', 'text-blue-600'); t.classList.add('border-transparent', 'text-gray-500'); });
+                document.querySelector(`[data-status="${status}"]`).classList.add('border-blue-500', 'text-blue-600');
+                this.filterAndDisplayItems();
+            }
+
+            previewOCRText(id) {
+                const item = this.processingItems.find(i => i.id === id);
+                if(item) alert(`Previewing Text for ${item.fileName}:\n\n${item.extractedText}`);
+            }
+
+            retryOCR(id) { alert(`Retrying OCR for ${id}...`); this.loadOCRItems(); }
+            retryAllErrors() { alert('Retrying all...'); this.loadOCRItems(); }
+            
+            refreshOCR() { 
+                this.loadOCRItems(); 
+                this.renderDepartmentMatrix(); 
+                this.updateStatistics(); 
+                this.updateConfidenceChart(); // Refresh chart
+                anime({ targets: '#processing-items', opacity: [0.5, 1], duration: 300 }); 
+            }
+
+            startRealTimeUpdates() {
+                setInterval(() => {
+                    this.processingItems.forEach(item => {
+                        if (item.status === 'processing' && item.progress < 100) {
+                            item.progress += Math.floor(Math.random() * 10);
+                            if (item.progress >= 100) { item.progress = 100; item.status = 'completed'; item.confidence = 80 + Math.floor(Math.random()*19); }
+                        }
+                    });
+                    this.filterAndDisplayItems();
+                    this.updateStatistics();
+                    this.renderDepartmentMatrix();
+                    this.updateConfidenceChart(); // Auto-update chart
+                }, 3000);
+            }
+
+            initConfidenceChart() {
+                this.chart = echarts.init(document.getElementById('confidence-chart'));
+                this.updateConfidenceChart(); // Initial Draw
+                window.addEventListener('resize', () => this.chart.resize());
+            }
+
+            updateConfidenceChart() {
+                // FIXED: Calculate real counts from processing items
+                let range90 = 0, range80 = 0, range70 = 0, rangeLow = 0;
+                
+                this.processingItems.forEach(item => {
+                    // Only count processed items or items with confidence
+                    if (item.status === 'completed' || item.confidence > 0) {
+                        if (item.confidence >= 90) range90++;
+                        else if (item.confidence >= 80) range80++;
+                        else if (item.confidence >= 70) range70++;
+                        else rangeLow++;
+                    }
+                });
+
+                // Set Option with Real Data
+                this.chart.setOption({
+                    tooltip: { trigger: 'item' },
+                    legend: { bottom: '0%' },
+                    series: [{
+                        type: 'pie',
+                        radius: ['50%', '70%'],
+                        itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
+                        label: { show: false, position: 'center' },
+                        emphasis: { label: { show: true, fontSize: '18', fontWeight: 'bold' } },
+                        data: [
+                            { value: range90, name: '90-100%', itemStyle: { color: '#10b981' } },
+                            { value: range80, name: '80-89%', itemStyle: { color: '#34d399' } },
+                            { value: range70, name: '70-79%', itemStyle: { color: '#fbbf24' } },
+                            { value: rangeLow, name: '<70%', itemStyle: { color: '#ef4444' } }
+                        ]
+                    }]
+                });
+            }
+
+            animateElements() {
+                anime({ targets: '.ocr-container, .matrix-card', translateY: [20, 0], opacity: [0, 1], duration: 600, delay: anime.stagger(50), easing: 'easeOutQuart' });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => new OCRStatusManager());
+    </script>
+</body>
+</html>

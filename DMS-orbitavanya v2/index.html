@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DMS Pro - Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .login-card {
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        
+        .input-group {
+            position: relative;
+        }
+        
+        .input-group input, .input-group select {
+            transition: all 0.3s ease;
+        }
+        
+        .input-group input:focus, .input-group select:focus {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        .login-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .login-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        /* RTL adjustments */
+        body[dir="rtl"] .text-sm { text-align: right; }
+        body[dir="rtl"] .input-group label { text-align: right; display: block; }
+    </style>
+</head>
+<body class="flex items-center justify-center px-4">
+
+    <div class="max-w-md w-full py-12">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-white mb-2">DMS Pro</h1>
+            <p class="text-blue-100 text-lg">Digitization & Document Management System</p>
+        </div>
+
+        <div class="login-card rounded-2xl p-8 mb-6">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-semibold text-gray-900 mb-2" id="welcome-title">Welcome Back</h2>
+                <p class="text-gray-600" id="welcome-subtitle">Sign in to access your documents</p>
+            </div>
+
+            <form id="login-form" class="space-y-6">
+                <div class="input-group">
+                    <label for="language" class="block text-sm font-medium text-gray-700 mb-2" id="label-lang">Select Language</label>
+                    <select id="language" name="language" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none">
+                        <option value="en">English</option>
+                        <option value="hi">Hindi (हिंदी)</option>
+                        <option value="mr">Marathi (मराठी)</option>
+                        <option value="gu">Gujarati (ગુજરાતી)</option>
+                        <option value="te">Telugu (తెలుగు)</option>
+                        <option value="kn">Kannada (ಕನ್ನಡ)</option>
+                        <option value="ta">Tamil (தமிழ்)</option>
+                        <option value="ar">Arabic (العربية)</option>
+                        <option value="ur">Urdu (اردو)</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="email" class="block text-sm font-medium text-gray-700 mb-2" id="label-email">Email Address</label>
+                    <input type="email" id="email" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none">
+                </div>
+
+                <div class="input-group">
+                    <label for="password" class="block text-sm font-medium text-gray-700 mb-2" id="label-pass">Password</label>
+                    <input type="password" id="password" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none">
+                </div>
+
+                <button type="submit" id="btn-submit" class="login-btn w-full py-3 px-4 text-white font-semibold rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+                    Sign In
+                </button>
+            </form>
+
+            <div id="error-message" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg hidden text-sm text-center"></div>
+        </div>
+
+        <div class="bg-white bg-opacity-10 backdrop-blur rounded-2xl p-6 text-white text-sm border border-white/20">
+            <p class="mb-3 font-bold opacity-80 uppercase tracking-wider text-xs">Demo Accounts (Click to Fill)</p>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-black/20 p-2 rounded cursor-pointer hover:bg-black/30 transition" onclick="fillCreds('admin@dms.com','admin123')">
+                    <div class="font-bold">Admin</div>
+                    <div class="text-xs opacity-70">IT Dept</div>
+                </div>
+                <div class="bg-black/20 p-2 rounded cursor-pointer hover:bg-black/30 transition" onclick="fillCreds('operator@dms.com','operator123')">
+                    <div class="font-bold">Operator</div>
+                    <div class="text-xs opacity-70">Legal Dept</div>
+                </div>
+                <div class="bg-black/20 p-2 rounded cursor-pointer hover:bg-black/30 transition" onclick="fillCreds('scanner@dms.com','scanner123')">
+                    <div class="font-bold">Scanner</div>
+                    <div class="text-xs opacity-70">Records Dept</div>
+                </div>
+                <div class="bg-black/20 p-2 rounded cursor-pointer hover:bg-black/30 transition" onclick="fillCreds('viewer@dms.com','viewer123')">
+                    <div class="font-bold">Viewer</div>
+                    <div class="text-xs opacity-70">Finance Dept</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="src/services/auth.js"></script>
+    <script>
+        // Check if already logged in
+        if (window.authService.isAuthenticated()) {
+            window.location.href = window.authService.getRoleBasedRedirect();
+        }
+
+        // Translation Dictionary for Login Page
+        const uiTranslations = {
+            'en': { title: 'Welcome Back', subtitle: 'Sign in to access your documents', lang: 'Select Language', email: 'Email Address', pass: 'Password', btn: 'Sign In' },
+            'hi': { title: 'वापसी पर स्वागत है', subtitle: 'अपने दस्तावेजों तक पहुँचने के लिए साइन इन करें', lang: 'भाषा चुनें', email: 'ईमेल पता', pass: 'पासवर्ड', btn: 'साइन इन करें' },
+            'mr': { title: 'परत स्वागत आहे', subtitle: 'आपल्या कागदपत्रांमध्ये प्रवेश करण्यासाठी साइन इन करा', lang: 'भाषा निवडा', email: 'ईमेल पत्ता', pass: 'पासवर्ड', btn: 'साइन इन करा' },
+            'gu': { title: 'પાછા સ્વાગત છે', subtitle: 'તમારા દસ્તાવેજો ઍક્સેસ કરવા માટે સાઇન ઇન કરો', lang: 'ભાષા પસંદ કરો', email: 'ઇમેઇલ સરનામું', pass: 'પાસવર્ડ', btn: 'સાઇન ઇન કરો' },
+            'te': { title: 'తిరిగి స్వాగతం', subtitle: 'మీ పత్రాలను యాక్సెస్ చేయడానికి సైన్ ఇన్ చేయండి', lang: 'భాషను ఎంచుకోండి', email: 'ఇమెయిల్ చిరునామా', pass: 'పాస్‌వర్డ్', btn: 'సైన్ ఇన్ చేయండి' },
+            'kn': { title: 'ಮತ್ತೆ ಸ್ವಾಗತ', subtitle: 'ನಿಮ್ಮ ದಾಖಲೆಗಳನ್ನು ಪ್ರವೇಶಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ', lang: 'ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ', email: 'ಇಮೇಲ್ ವಿಳಾಸ', pass: 'ಪಾಸ್‌ವರ್ಡ್', btn: 'ಸೈನ್ ಇನ್ ಮಾಡಿ' },
+            'ta': { title: 'மீண்டும் வருக', subtitle: 'உங்கள் ஆவணங்களை அணுக உள்நுழையவும்', lang: 'மொழியைத் தேர்ந்தெடுக்கவும்', email: 'மின்னஞ்சல் முகவரி', pass: 'கடவுச்சொல்', btn: 'உள்நுழைய' },
+            'ar': { title: 'مرحبًا بعودتك', subtitle: 'تسجيل الدخول للوصول إلى المستندات الخاصة بك', lang: 'اختر اللغة', email: 'عنوان البريد الإلكتروني', pass: 'كلمة المرور', btn: 'تسجيل الدخول' },
+            'ur': { title: 'واپسی پر خوش آمدید', subtitle: 'اپنی دستاویزات تک رسائی حاصل کرنے کے لیے سائن ان کریں', lang: 'زبان منتخب کریں', email: 'ای میل پتہ', pass: 'پاس ورڈ', btn: 'سائن ان کریں' }
+        };
+
+        // Instant Translation Logic
+        document.getElementById('language').addEventListener('change', function(e) {
+            const lang = e.target.value;
+            const t = uiTranslations[lang] || uiTranslations['en'];
+
+            // Update Text
+            document.getElementById('welcome-title').textContent = t.title;
+            document.getElementById('welcome-subtitle').textContent = t.subtitle;
+            document.getElementById('label-lang').textContent = t.lang;
+            document.getElementById('label-email').textContent = t.email;
+            document.getElementById('label-pass').textContent = t.pass;
+            document.getElementById('btn-submit').textContent = t.btn;
+
+            // Handle RTL/LTR
+            const isRTL = ['ar', 'ur'].includes(lang);
+            document.body.dir = isRTL ? 'rtl' : 'ltr';
+            
+            // Animation for visual feedback
+            anime({
+                targets: '.login-card',
+                scale: [0.98, 1],
+                duration: 300,
+                easing: 'easeOutQuad'
+            });
+        });
+
+        // Helper for Demo Accounts
+        function fillCreds(email, pass) {
+            document.getElementById('email').value = email;
+            document.getElementById('password').value = pass;
+            
+            anime({
+                targets: 'input',
+                backgroundColor: ['#fff', '#e0f2fe', '#fff'],
+                duration: 500,
+                easing: 'easeInOutQuad'
+            });
+        }
+
+        // Login Handler
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('btn-submit');
+            const originalText = btn.textContent;
+            btn.textContent = '...';
+            btn.disabled = true;
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const language = document.getElementById('language').value;
+
+            // Simulate Network Delay
+            setTimeout(() => {
+                const result = window.authService.login(email, password, language);
+                
+                if (result.success) {
+                    window.location.href = window.authService.getRoleBasedRedirect();
+                } else {
+                    const error = document.getElementById('error-message');
+                    error.textContent = result.message;
+                    error.classList.remove('hidden');
+                    
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                    
+                    anime({
+                        targets: '.login-card',
+                        translateX: [0, -10, 10, -10, 10, 0],
+                        duration: 400,
+                        easing: 'easeInOutQuad'
+                    });
+                }
+            }, 800);
+        });
+
+        // Initial Animation
+        anime({
+            targets: '.login-card',
+            translateY: [20, 0],
+            opacity: [0, 1],
+            duration: 800,
+            easing: 'easeOutQuart'
+        });
+    </script>
+</body>
+</html>
